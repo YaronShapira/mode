@@ -17,9 +17,10 @@ Afeka course 10266 (Web platforms), final project, topic 20.
 
 ## Running locally
 
-Database, once: start PostgreSQL, put its address in `DATABASE_URL` in `server/.env`, then:
+Database, once (needs Docker). `docker-compose.yml` starts PostgreSQL with the same settings as `server/.env.example`:
 
 ```bash
+docker compose up -d
 cd server
 cp .env.example .env
 npm install

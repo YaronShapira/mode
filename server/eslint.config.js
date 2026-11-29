@@ -1,8 +1,6 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import { defineConfig } from 'eslint/config';
-import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -17,26 +15,18 @@ const repositoryImports = {
 };
 
 export default defineConfig([
-  { ignores: ['**/dist', '**/node_modules'] },
+  { ignores: ['coverage'] },
   js.configs.recommended,
   tseslint.configs.recommended,
+  { languageOptions: { globals: globals.node } },
   {
-    files: ['client/**/*.{ts,tsx}'],
-    languageOptions: { globals: globals.browser },
-    extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
-  },
-  {
-    files: ['server/**/*.ts', '*.js'],
-    languageOptions: { globals: globals.node },
-  },
-  {
-    files: ['server/src/**/*.service.ts'],
+    files: ['src/**/*.service.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [databaseImports] }],
     },
   },
   {
-    files: ['server/src/**/*.controller.ts', 'server/src/**/*.routes.ts'],
+    files: ['src/**/*.controller.ts', 'src/**/*.routes.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [databaseImports, repositoryImports] }],
     },

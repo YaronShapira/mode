@@ -54,17 +54,25 @@ Open http://localhost:5173. Vite forwards every `/api` request to the server, so
 
 Read [AGENTS.md](AGENTS.md) before writing code. It is the single style guide for both of us and for any AI agent we use. `CLAUDE.md` only points Claude Code to it.
 
-## Lint, format and typecheck
+## Lint, format, typecheck and tests
 
-These run from the repo root and cover both `client/` and `server/`:
+`server/` and `client/` are separate projects, each with its own `package.json`. Run these inside the folder you work on:
 
 ```bash
-npm install
 npm run lint          # ESLint: bugs and code rules
 npm run format        # Prettier: rewrites formatting
 npm run format:check  # Prettier: only reports
-npm run typecheck     # TypeScript: type errors in client and server
+npm run typecheck     # TypeScript: type errors
 ```
+
+In `server/` only:
+
+```bash
+npm test              # unit tests
+npm run test:coverage # unit tests, fails below 80% coverage per file
+```
+
+The Prettier style lives once in `.prettierrc` at the repo root, and both folders use it.
 
 ## Team
 

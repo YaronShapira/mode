@@ -12,13 +12,13 @@ That last point drives most of the rules below. Code we cannot explain is worth 
 
 ## Stack
 
-| Part            | What we use                                                                        |
-| --------------- | ---------------------------------------------------------------------------------- |
-| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                 |
-| `client/`       | React + Vite                                                                       |
-| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step |
-| Database        | PostgreSQL, queried with plain SQL through `pg`                                    |
-| Lint and format | ESLint (with typescript-eslint) and Prettier, configured once at the repo root     |
+| Part            | What we use                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                                                        |
+| `client/`       | React + Vite                                                                                                              |
+| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step                                        |
+| Database        | PostgreSQL, queried with plain SQL through `pg`                                                                           |
+| Lint and format | ESLint (with typescript-eslint) and Prettier, set up inside `server/` and `client/`, one shared `.prettierrc` at the root |
 
 Do not add a library when a few lines of our own code do the job. Every new dependency needs a reason we can say out loud.
 
@@ -252,9 +252,47 @@ Write a comment only when, without it, the next person to edit that line will pr
 
 ## 11. Tests
 
-- Unit tests for pure logic, starting with the price calculation (promotions and coupons).
-- Integration tests against a real PostgreSQL for anything with a transaction or a race: the last unit bought twice at once, a rollback when one item is out of stock, an order cancelled twice.
-- A test name says the scenario and the expected result: `rejects the second buyer when only one unit is left`.
+`server/` and `client/` are separate projects with their own `package.json`. There is no `package.json` at the repo root, so run every command inside the folder you work on.
+
+Unit tests use Vitest (same API as Jest: `describe`, `it`, `expect`, `vi.fn()`, `vi.spyOn()`).
+
+What gets unit tests, and what does not:
+
+| Test                                                                      | Do not test                                                 |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Every `*.service.ts`: business rules, not found, what it returns and logs | Controllers: they only parse and pass along                 |
+| Every file in `middleware/`: errors, auth, role checks                    | Repositories: plain SQL, covered later by integration tests |
+| Every file in `utils/` with logic (the price calculation)                 | Routes, schemas, types                                      |
+
+Rules:
+
+- A new service function comes with its unit tests in the same push.
+- Run `npm run test:coverage` in `server/` before pushing. It fails if any service, middleware or utils file is below 80% coverage, and it names the file. It catches an untested file, not every untested function, so writing the tests is still on you.
+- The test file sits next to the file it tests: `products.service.ts` -> `products.service.test.ts`.
+- Mock the repository with `vi.spyOn(productsRepository, 'findActiveProductById')`, so unit tests never touch a database. Call `vi.restoreAllMocks()` in `afterEach`.
+- Cover every branch: the happy path and each error the service throws.
+- Assert the arguments the service passes to the repository (`toHaveBeenCalledWith(1, 10, 3)`), and give test data different ids (`id: 1`, `user_id: 7`), or a mixed up argument still passes.
+- For an error path, check that nothing was logged: `expect(console.info).not.toHaveBeenCalled()`.
+- Group by function, and name each test with the scenario and the expected result: `throws 404 when the product does not exist`.
+- Silence logs with `vi.spyOn(console, 'info').mockImplementation(() => {})`, and assert the log line where the service is supposed to log.
+
+```ts
+describe('productsService', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('getActiveProductById', () => {
+    it('throws 404 when the product does not exist', async () => {
+      vi.spyOn(productsRepository, 'findActiveProductById').mockResolvedValue(undefined);
+
+      await expect(productsService.getActiveProductById(99)).rejects.toMatchObject({ status: 404 });
+    });
+  });
+});
+```
+
+Integration tests against a real PostgreSQL come later, for anything with a transaction or a race: the last unit bought twice at once, a rollback when one item is out of stock, an order cancelled twice.
 
 ## 12. Writing style for docs, commits and PRs
 

@@ -55,7 +55,7 @@ npm run format:check  # Prettier: only reports
 ## Team
 
 - Yaron Shapira
-- Partner: add your name here
+- Mia Izhaki
 
 ## Use of AI
 

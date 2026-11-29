@@ -1,10 +1,12 @@
-import { pool } from '../../db/pool.ts';
+import { healthRepository } from './health.repository.ts';
 
-export async function isDatabaseReachable(): Promise<boolean> {
-  try {
-    await pool.query('SELECT 1');
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const healthService = {
+  async isDatabaseReachable(): Promise<boolean> {
+    try {
+      await healthRepository.pingDatabase();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};

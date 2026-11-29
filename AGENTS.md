@@ -124,47 +124,80 @@ Do not hand format code or argue about quotes and commas. Run `npm run format` a
 - Use `import type` for imports that are only types.
 - Import local files with their `.ts` extension: `import { app } from './app.ts'`. Node needs it to run TypeScript directly.
 - Only syntax that Node can strip is allowed: no `enum`, no `namespace`, no constructor parameter properties. Use a union of strings instead of an enum: `type OrderStatus = 'paid' | 'shipped'`. `tsc` enforces this.
+- Keep TypeScript simple: plain `interface`s, type annotations on parameters and return values, and string unions. No `satisfies`, no generics of our own, no conditional or mapped types, no function overloads. If a type needs explaining, it is too clever.
+- An unused parameter keeps its normal name, with no `_` prefix: `async listCategories(request: Request, response: Response)` is fine even when `request` is unused. ESLint and `tsc` are set up to allow it.
 - Run `npm run typecheck` before pushing. Type errors do not stop the server from running, so only this command catches them.
 
 ## 5. Server structure
 
-Code is grouped by feature. Each feature has its own folder under `server/src/modules/`, and every feature follows the same three layers.
+Code is grouped by feature. Each feature has its own folder under `server/src/modules/`, and every feature has the same four files.
 
 ```
 server/src/
   index.ts                 starts the server, nothing else
   app.ts                   builds the Express app: middleware, routers, error handler
   http-error.ts            HttpError(status, message), thrown by services for expected errors
-  db/pool.ts               the single PostgreSQL pool
+  id-schema.ts             zod schema for an id in the URL
+  db/pool.ts               the single PostgreSQL pool, imported only by repositories
   middleware/
     error-handler.ts       the one central error handler
   modules/
-    health/                the working example to copy
-      health.routes.ts
-      health.controller.ts
-      health.service.ts
-    orders/                every new feature looks like this
-      orders.routes.ts
-      orders.controller.ts
-      orders.service.ts
-      orders.types.ts      only when needed
+    products/              every feature looks like this
+      products.routes.ts
+      products.controller.ts
+      products.service.ts
+      products.repository.ts
+      products.schema.ts   zod schemas for this feature's requests
+      products.types.ts    only when needed
 ```
 
-What each layer does:
+The layers call in one direction only: routes -> controller -> service -> repository.
 
-| Layer             | Does                                                                                       | Never does                    |
-| ----------------- | ------------------------------------------------------------------------------------------ | ----------------------------- |
-| `*.routes.ts`     | Maps a URL to a controller function and attaches middleware (auth, role check, validation) | Logic or SQL                  |
-| `*.controller.ts` | Reads `request`, calls one service function, sends the status code and JSON                | SQL or business rules         |
-| `*.service.ts`    | Business rules and SQL. Transactions live here                                             | Touch `request` or `response` |
+| Layer             | Does                                                                                      | Never does                                |
+| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `*.routes.ts`     | Maps a URL to a controller function and attaches middleware (auth, role check)            | Logic, SQL, calling a repository          |
+| `*.controller.ts` | Validates `request` with the feature's zod schema, calls one service function, sends JSON | SQL, business rules, calling a repository |
+| `*.service.ts`    | Business rules: not found, permissions, stock rules, logging                              | SQL, touching `request` or `response`     |
+| `*.repository.ts` | All SQL for the feature, including transactions. Returns rows, or `undefined` when none   | Business rules, throwing `HttpError`      |
+
+ESLint enforces the arrows: only repositories may import `db/pool.ts` or `pg`, and controllers and routes may not import a repository.
 
 Rules:
 
-- A service knows nothing about Express. That is what lets tests call it directly.
-- For an expected failure (not found, out of stock, no permission), the service throws `new HttpError(404, 'Product not found')`. The central error handler turns it into the response. Controllers do not need `try/catch` for this, Express 5 forwards errors from async handlers by itself.
+- Each file exports one object named after its feature and layer, holding all its functions: `productsController`, `productsService`, `productsRepository`. No loose exported functions and no TypeScript namespaces.
+- Repository functions are named after what they do in the database: `findActiveProducts`, `findProductById`, `insertProductWithVariants`, `updateVariantStock`. Service functions use `get`, `create`, `update`: `getActiveProducts`, `createProduct`.
+- A transaction lives in one repository function, so services never handle database connections.
+- Controller functions type their parameters as `(request: Request, response: Response)`, imported from `express`.
+- Never put `await` inside `response.json(...)`. Await the service into a named variable first, then send the variable.
+
+```ts
+export const productsController = {
+  async getProduct(request: Request, response: Response) {
+    const productId = idSchema.parse(request.params.id);
+    const product = await productsService.getActiveProductById(productId);
+
+    response.json(product);
+  },
+};
+
+export const productsService = {
+  async getActiveProductById(productId: number): Promise<ProductWithVariants> {
+    const product = await productsRepository.findActiveProductById(productId);
+
+    if (!product) {
+      throw new HttpError(404, 'Product not found');
+    }
+
+    const variants = await productsRepository.findVariantsByProductId(productId);
+
+    return { ...product, variants };
+  },
+};
+```
+
+- For an expected failure (not found, out of stock, no permission), the service throws `new HttpError(404, 'Product not found')`. The central error handler turns it into the response. Controllers do not need `try/catch`, Express 5 forwards errors from async handlers by itself.
 - Every error response has the same shape: `{ "error": { "message": "..." } }`.
 - A new feature is registered in `app.ts` with one line: `app.use('/api/orders', ordersRouter)`.
-- No extra repository or data access layer. SQL lives in the service. If a service file grows too big, move its queries to `<feature>.queries.ts` next to it.
 
 ## 6. Comments
 
@@ -190,12 +223,13 @@ Write a comment only when, without it, the next person to edit that line will pr
 - Function components and hooks only.
 - One component per file, file named like the component: `ProductCard.tsx`.
 - Server data is loaded in one place per screen, with a loading state and an error state the user can see.
-- UI text is in Hebrew. Code, names and comments are in English.
+- All text in the project is English: UI text, seed data, database values, code, comments and docs. Never write Hebrew anywhere in the repo.
 - Never compute prices or totals in the browser for anything that matters. The server is the only source of truth for money.
 
 ## 8. Express (server)
 
 - Validate every request body, query and parameter on the server, even if the client already checked it.
+- Validation uses a zod schema in `<feature>.schema.ts`. The controller calls `schema.parse(...)`, and the error handler turns a failure into a 400.
 - Use correct status codes: 200, 201, 204, 400, 401, 403, 404, 409. Errors go through one central error handler and always have the same shape.
 - Check the user's role on the server for every protected route. Hiding a button in the client is not security.
 - Never send a password hash or a secret back in a response.
@@ -207,7 +241,8 @@ Write a comment only when, without it, the next person to edit that line will pr
 - A write followed by a read of the same data belongs in one transaction.
 - A transaction runs on one client taken from the pool, and every query in it uses that same client. Always release the client in `finally`.
 - Never run `Promise.all` over a list that comes from data (rows, cart items, users) against the database. Use one bulk query (`WHERE id = ANY($1)`), or a plain `for...of` loop with `await`.
-- Schema changes go through migration files, never by hand on one machine.
+- Schema changes go through a new numbered file in `server/db/migrations/` (`002_...sql`), applied with `npm run db:migrate`. Never edit a migration that was already pushed.
+- Tables, columns and JSON fields in the API use snake_case, the same names as the database, so rows are returned as they are with no renaming.
 
 ## 10. Logging
 

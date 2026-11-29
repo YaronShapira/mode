@@ -1,8 +1,10 @@
-import type { RequestHandler } from 'express';
-import { isDatabaseReachable } from './health.service.ts';
+import type { Request, Response } from 'express';
+import { healthService } from './health.service.ts';
 
-export const getHealth: RequestHandler = async (_request, response) => {
-  const isDatabaseUp = await isDatabaseReachable();
+export const healthController = {
+  async getHealth(request: Request, response: Response) {
+    const isDatabaseUp = await healthService.isDatabaseReachable();
 
-  response.json({ status: 'ok', database: isDatabaseUp ? 'up' : 'down' });
+    response.json({ status: 'ok', database: isDatabaseUp ? 'up' : 'down' });
+  },
 };

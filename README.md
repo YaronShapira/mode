@@ -37,6 +37,21 @@ npm run dev
 
 Open http://localhost:5173. Vite forwards every `/api` request to the server, so the page should say the server answers.
 
+## Code style
+
+Read [AGENTS.md](AGENTS.md) before writing code. It is the single style guide for both of us and for any AI agent we use. `CLAUDE.md` only points Claude Code to it.
+
+## Lint and format
+
+ESLint and Prettier run from the repo root and cover both `client/` and `server/`:
+
+```bash
+npm install
+npm run lint          # ESLint: bugs and code rules
+npm run format        # Prettier: rewrites formatting
+npm run format:check  # Prettier: only reports
+```
+
 ## Team
 
 - Yaron Shapira

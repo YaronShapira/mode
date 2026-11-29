@@ -6,13 +6,13 @@ interface HealthResponse {
 }
 
 function App() {
-  const [serverStatus, setServerStatus] = useState('בודק חיבור לשרת...');
+  const [serverStatus, setServerStatus] = useState('Checking the server...');
 
   useEffect(() => {
     fetch('/api/health')
       .then(response => response.json() as Promise<HealthResponse>)
-      .then(health => setServerStatus(`השרת עונה: ${health.status} · בסיס נתונים: ${health.database}`))
-      .catch(() => setServerStatus('אין חיבור לשרת'));
+      .then(health => setServerStatus(`Server: ${health.status} · Database: ${health.database}`))
+      .catch(() => setServerStatus('No connection to the server'));
   }, []);
 
   return (

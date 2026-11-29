@@ -17,6 +17,18 @@ Afeka course 10266 (Web platforms), final project, topic 20.
 
 ## Running locally
 
+Database, once: start PostgreSQL, put its address in `DATABASE_URL` in `server/.env`, then:
+
+```bash
+cd server
+cp .env.example .env
+npm install
+npm run db:migrate   # creates the tables
+npm run db:seed      # sample categories, products, promotions and coupons
+```
+
+`npm run db:seed` empties the catalog tables (and the orders that point at them) before loading the sample data.
+
 Server, in one terminal:
 
 ```bash
@@ -26,7 +38,7 @@ npm install
 npm run dev
 ```
 
-The server listens on http://localhost:3000. Check it with http://localhost:3000/api/health. It answers `"database": "down"` until PostgreSQL is running and `DATABASE_URL` in `.env` points to it.
+The server listens on http://localhost:3000. Check it with http://localhost:3000/api/health. It answers `"database": "down"` when PostgreSQL is not running.
 
 Client, in a second terminal:
 

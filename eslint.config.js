@@ -1,29 +1,22 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import globals from 'globals';
+import tseslint from 'typescript-eslint';
 
-export default [
+export default defineConfig([
   { ignores: ['**/dist', '**/node_modules'] },
   js.configs.recommended,
+  tseslint.configs.recommended,
   {
-    files: ['client/**/*.{js,jsx}'],
-    languageOptions: {
-      globals: globals.browser,
-      parserOptions: { ecmaFeatures: { jsx: true } },
-    },
+    files: ['client/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
+    extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
   },
   {
-    files: ['client/src/**/*.{js,jsx}'],
-    ...reactHooks.configs.flat.recommended,
-  },
-  {
-    files: ['client/src/**/*.{js,jsx}'],
-    ...reactRefresh.configs.vite,
-  },
-  {
-    files: ['server/**/*.js', '*.js'],
+    files: ['server/**/*.ts', '*.js'],
     languageOptions: { globals: globals.node },
   },
   prettier,
@@ -32,6 +25,7 @@ export default [
       curly: ['error', 'all'],
       eqeqeq: ['error', 'always'],
       'id-length': ['error', { min: 2, exceptions: ['_'] }],
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   },
-];
+]);

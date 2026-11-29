@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 
+interface HealthResponse {
+  status: string;
+  database: 'up' | 'down';
+}
+
 function App() {
   const [serverStatus, setServerStatus] = useState('בודק חיבור לשרת...');
 
   useEffect(() => {
     fetch('/api/health')
-      .then(response => response.json())
-      .then(body => setServerStatus(`השרת עונה: ${body.status}`))
+      .then(response => response.json() as Promise<HealthResponse>)
+      .then(health => setServerStatus(`השרת עונה: ${health.status} · בסיס נתונים: ${health.database}`))
       .catch(() => setServerStatus('אין חיבור לשרת'));
   }, []);
 

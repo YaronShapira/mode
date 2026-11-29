@@ -12,12 +12,13 @@ That last point drives most of the rules below. Code we cannot explain is worth 
 
 ## Stack
 
-| Part            | What we use                                           |
-| --------------- | ----------------------------------------------------- |
-| `client/`       | React + Vite, plain JavaScript (no TypeScript)        |
-| `server/`       | Node.js 22 + Express 5, ES modules                    |
-| Database        | PostgreSQL, queried with plain SQL through `pg`       |
-| Lint and format | ESLint and Prettier, configured once at the repo root |
+| Part            | What we use                                                                        |
+| --------------- | ---------------------------------------------------------------------------------- |
+| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                 |
+| `client/`       | React + Vite                                                                       |
+| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step |
+| Database        | PostgreSQL, queried with plain SQL through `pg`                                    |
+| Lint and format | ESLint (with typescript-eslint) and Prettier, configured once at the repo root     |
 
 Do not add a library when a few lines of our own code do the job. Every new dependency needs a reason we can say out loud.
 
@@ -50,13 +51,13 @@ Before adding any guard, check, branch, field or parameter, name what actually b
 
 ESLint enforces this.
 
-```js
+```ts
 // NO
-if (!user) return res.status(401).end();
+if (!user) return response.status(401).end();
 
 // YES
 if (!user) {
-  return res.status(401).end();
+  return response.status(401).end();
 }
 ```
 
@@ -64,7 +65,7 @@ if (!user) {
 
 Separate logical blocks with a blank line: the declarations, each loop, each `if`, and the final `return`. Lines that do one thing together stay together.
 
-```js
+```ts
 // NO
 const cartItems = await getCartItems(userId);
 let subtotal = 0;
@@ -97,7 +98,7 @@ return subtotal;
 A single flat `.map(product => product.id)` or `.filter(variant => variant.stock > 0)` is fine.
 If a callback calls another helper or contains another callback, use a plain `for...of` loop instead.
 
-```js
+```ts
 // NO
 const units = cartItems.flatMap(cartItem => Array.from({ length: cartItem.quantity }, () => toUnit(cartItem)));
 
@@ -115,7 +116,57 @@ for (const cartItem of cartItems) {
 
 Do not hand format code or argue about quotes and commas. Run `npm run format` and move on.
 
-## 4. Comments
+## 4. TypeScript
+
+- Never use `any`. ESLint enforces this. If a type is unknown, use `unknown` and narrow it.
+- Use `interface` for object shapes. Name a shape once and reuse it, never write the same inline type twice.
+- Types used by more than one file of a feature go in `<feature>.types.ts` next to it.
+- Use `import type` for imports that are only types.
+- Import local files with their `.ts` extension: `import { app } from './app.ts'`. Node needs it to run TypeScript directly.
+- Only syntax that Node can strip is allowed: no `enum`, no `namespace`, no constructor parameter properties. Use a union of strings instead of an enum: `type OrderStatus = 'paid' | 'shipped'`. `tsc` enforces this.
+- Run `npm run typecheck` before pushing. Type errors do not stop the server from running, so only this command catches them.
+
+## 5. Server structure
+
+Code is grouped by feature. Each feature has its own folder under `server/src/modules/`, and every feature follows the same three layers.
+
+```
+server/src/
+  index.ts                 starts the server, nothing else
+  app.ts                   builds the Express app: middleware, routers, error handler
+  http-error.ts            HttpError(status, message), thrown by services for expected errors
+  db/pool.ts               the single PostgreSQL pool
+  middleware/
+    error-handler.ts       the one central error handler
+  modules/
+    health/                the working example to copy
+      health.routes.ts
+      health.controller.ts
+      health.service.ts
+    orders/                every new feature looks like this
+      orders.routes.ts
+      orders.controller.ts
+      orders.service.ts
+      orders.types.ts      only when needed
+```
+
+What each layer does:
+
+| Layer             | Does                                                                                       | Never does                    |
+| ----------------- | ------------------------------------------------------------------------------------------ | ----------------------------- |
+| `*.routes.ts`     | Maps a URL to a controller function and attaches middleware (auth, role check, validation) | Logic or SQL                  |
+| `*.controller.ts` | Reads `request`, calls one service function, sends the status code and JSON                | SQL or business rules         |
+| `*.service.ts`    | Business rules and SQL. Transactions live here                                             | Touch `request` or `response` |
+
+Rules:
+
+- A service knows nothing about Express. That is what lets tests call it directly.
+- For an expected failure (not found, out of stock, no permission), the service throws `new HttpError(404, 'Product not found')`. The central error handler turns it into the response. Controllers do not need `try/catch` for this, Express 5 forwards errors from async handlers by itself.
+- Every error response has the same shape: `{ "error": { "message": "..." } }`.
+- A new feature is registered in `app.ts` with one line: `app.use('/api/orders', ordersRouter)`.
+- No extra repository or data access layer. SQL lives in the service. If a service file grows too big, move its queries to `<feature>.queries.ts` next to it.
+
+## 6. Comments
 
 Default to no comments. Good names and small functions explain what the code does. The commit message and the PR explain why.
 
@@ -125,7 +176,7 @@ Write a comment only when, without it, the next person to edit that line will pr
 - A normal sentence, in simple words, that someone without the context understands on the first read.
 - Name the real thing and what goes wrong for it.
 
-```js
+```ts
 // GOOD: explains a danger that is invisible in the code
 // The stock check and the decrement must stay one statement, or two buyers can both get the last unit.
 
@@ -134,42 +185,42 @@ Write a comment only when, without it, the next person to edit that line will pr
 // return 401 if no user
 ```
 
-## 5. React (client)
+## 7. React (client)
 
 - Function components and hooks only.
-- One component per file, file named like the component: `ProductCard.jsx`.
+- One component per file, file named like the component: `ProductCard.tsx`.
 - Server data is loaded in one place per screen, with a loading state and an error state the user can see.
 - UI text is in Hebrew. Code, names and comments are in English.
 - Never compute prices or totals in the browser for anything that matters. The server is the only source of truth for money.
 
-## 6. Express (server)
+## 8. Express (server)
 
 - Validate every request body, query and parameter on the server, even if the client already checked it.
 - Use correct status codes: 200, 201, 204, 400, 401, 403, 404, 409. Errors go through one central error handler and always have the same shape.
 - Check the user's role on the server for every protected route. Hiding a button in the client is not security.
 - Never send a password hash or a secret back in a response.
 
-## 7. Database
+## 9. Database
 
 - Always use parameterized queries (`$1`, `$2`). Never build SQL by joining strings with user input.
-- Money is stored as `NUMERIC(10,2)` in the database and calculated in agorot (whole numbers) in JavaScript, so totals never get floating point errors.
+- Money is stored as `NUMERIC(10,2)` in the database and calculated in agorot (whole numbers) in our code, so totals never get floating point errors.
 - A write followed by a read of the same data belongs in one transaction.
 - A transaction runs on one client taken from the pool, and every query in it uses that same client. Always release the client in `finally`.
 - Never run `Promise.all` over a list that comes from data (rows, cart items, users) against the database. Use one bulk query (`WHERE id = ANY($1)`), or a plain `for...of` loop with `await`.
 - Schema changes go through migration files, never by hand on one machine.
 
-## 8. Logging
+## 10. Logging
 
 - One `console.info` when something important finishes (an order placed, a stock update, a cancellation), with the relevant ids.
 - `console.error` for errors, with enough context to find the cause.
 - Never log per item in a loop, and never log passwords, tokens or card data.
 
-## 9. Tests
+## 11. Tests
 
 - Unit tests for pure logic, starting with the price calculation (promotions and coupons).
 - Integration tests against a real PostgreSQL for anything with a transaction or a race: the last unit bought twice at once, a rollback when one item is out of stock, an order cancelled twice.
 - A test name says the scenario and the expected result: `rejects the second buyer when only one unit is left`.
 
-## 10. Writing style for docs, commits and PRs
+## 12. Writing style for docs, commits and PRs
 
 Plain, short, direct. No corporate phrasing, no filler words, no em dash character. Say the thing and stop.

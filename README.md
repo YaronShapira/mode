@@ -25,10 +25,20 @@ cd server
 cp .env.example .env
 npm install
 npm run db:migrate   # creates the tables
-npm run db:seed      # sample categories, products, promotions and coupons
+npm run db:seed      # sample data in every table
 ```
 
-`npm run db:seed` empties the catalog tables (and the orders that point at them) before loading the sample data.
+`npm run db:seed` empties every table and loads fresh sample data: 5 users, 7 categories, 26 products with 56 variants (some sold out, one product hidden), promotions and coupons (active, expired and switched off), carts, 7 orders in every status, honeypot attempts and IP blocks, and AI stylist conversations.
+
+Sample accounts, all with the password `Password123!`:
+
+| Email             | Role     |
+| ----------------- | -------- |
+| `admin@mode.test` | admin    |
+| `dana@mode.test`  | customer |
+| `noam@mode.test`  | customer |
+| `maya@mode.test`  | customer |
+| `itay@mode.test`  | customer |
 
 Server, in one terminal:
 

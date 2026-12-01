@@ -61,6 +61,24 @@ npm run dev
 
 Open http://localhost:5173. Vite forwards every `/api` request to the server, so the page should say the server answers.
 
+## Postman collection
+
+`postman/mode-api.postman_collection.json` covers every route of the server with tests on the status code and the response body. `postman/mode-local.postman_environment.json` holds `baseUrl` and the customer ids.
+
+1. Import both files into Postman.
+2. Select the `Mode local` environment.
+3. Start the server, then run the whole collection with the Collection Runner.
+
+Run the folders in the order they appear: Health, Categories, Products, Cart, Orders, Admin: products, Admin: orders. The folders pass ids to each other, so one request taken out of order can fail on a missing variable. From a terminal:
+
+```bash
+npx newman run postman/mode-api.postman_collection.json -e postman/mode-local.postman_environment.json
+```
+
+The cart routes take the customer from the `x-user-id` header until the login flow with JWT is built. The environment sets it to `2` (Dana), and the seeded carts belong to users 2 and 3.
+
+Two folders change the sample data: `Admin: products` creates one product per run and the delete only hides it, and `Admin: orders` moves one order to `processing`. Run `npm run db:seed` to start again from clean data.
+
 ## Code style
 
 Read [AGENTS.md](AGENTS.md) before writing code. It is the single style guide for both of us and for any AI agent we use. `CLAUDE.md` only points Claude Code to it.

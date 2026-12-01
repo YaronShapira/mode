@@ -1,0 +1,1552 @@
+{
+  "info": {
+    "_postman_id": "6f2a3c1e-8b4d-4f7a-9c2e-1d5b7a9e3f10",
+    "name": "Mode API",
+    "description": "Tests for every route of the Mode server.\n\nRun the folders in order: Health, Categories, Products, Cart, Orders, Admin: products, Admin: orders.\nProducts stores productId and variantId, Cart stores cartItemId and secondCartItemId, and the admin folders store newProductId, newVariantId and adminOrderId.\n\nCart routes take the customer from the x-user-id header until the login flow with JWT is built. The environment sets it to 2 (Dana).\n\nBefore a run: docker compose up -d, npm run db:migrate, npm run db:seed, npm run dev.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "description": "Runs first. If this folder fails, the server or the database is not up and every other request will fail too.",
+      "item": [
+        {
+          "name": "Get health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Reports whether the server answers and whether PostgreSQL is reachable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const health = pm.response.json();",
+                  "",
+                  "pm.test('reports the api as ok', () => {\n  pm.expect(health.status).to.eql('ok');\n});",
+                  "",
+                  "pm.test('reports the database as up', () => {\n  pm.expect(health.database).to.eql('up');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Categories",
+      "description": "Read-only catalog categories.",
+      "item": [
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categories",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "categories"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const categories = pm.response.json();",
+                  "",
+                  "pm.test('returns a non empty list', () => {\n  pm.expect(categories).to.be.an('array');\n  pm.expect(categories.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('every category has an id and a name', () => {\n  categories.forEach(category => {\n    pm.expect(category.id).to.be.a('number');\n    pm.expect(category.name).to.be.a('string');\n    pm.expect(category.name.length).to.be.above(0);\n  });\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "description": "Public catalog. Saves productId and variantId for the cart and admin folders.",
+      "item": [
+        {
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"]
+            },
+            "description": "Stores the first product id in productId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "",
+                  "pm.test('returns a non empty list', () => {\n  pm.expect(products).to.be.an('array');\n  pm.expect(products.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('returns only active products', () => {\n  products.forEach(product => {\n    pm.expect(product.is_active).to.be.true;\n  });\n});",
+                  "",
+                  "pm.collectionVariables.set('productId', products[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search products by name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?search=shirt",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "shirt"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "",
+                  "pm.test('finds at least one product', () => {\n  pm.expect(products.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('returns only products that match the search', () => {\n  products.forEach(product => {\n    pm.expect(product.name.toLowerCase()).to.include('shirt');\n  });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter products by category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?category_id=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "",
+                  "pm.test('returns only products of category 1', () => {\n  products.forEach(product => {\n    pm.expect(product.category_id).to.eql(1);\n  });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a category filter that is not a number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products?category_id=shirts",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products"],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "shirts"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get one product",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{productId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{productId}}"]
+            },
+            "description": "Stores the id of the first variant that is in stock in variantId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json();",
+                  "",
+                  "pm.test('returns the requested product', () => {\n  pm.expect(product.id).to.eql(Number(pm.collectionVariables.get('productId')));\n});",
+                  "",
+                  "pm.test('includes the variants', () => {\n  pm.expect(product.variants).to.be.an('array');\n  pm.expect(product.variants.length).to.be.above(0);\n});",
+                  "",
+                  "const inStockVariant = product.variants.find(variant => variant.stock_quantity > 0);",
+                  "pm.collectionVariables.set('variantId', inStockVariant.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a product that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/9999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "9999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('says the product was not found', () => {\n  pm.expect(pm.response.json().error.message).to.include('Product not found');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "description": "Customer routes. The customer comes from the x-user-id header until the login flow with JWT is built. Runs against the seeded cart of user 2 (Dana), adds one item, changes it, then removes it so the seed data is left as it was.",
+      "item": [
+        {
+          "name": "Reject a request without a customer header",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the cart",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart"]
+            },
+            "description": "Also stores the subtotal of the cart in expectedSubtotal, so the quote request can compare against it."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const cart = pm.response.json();",
+                  "",
+                  "pm.test('returns the cart of the customer with its items', () => {\n  pm.expect(cart.user_id).to.eql(Number(pm.collectionVariables.get('customerId')));\n  pm.expect(cart.items).to.be.an('array');\n});",
+                  "",
+                  "pm.test('every item carries its product, size, color, price and stock', () => {\n  cart.items.forEach(item => {\n    pm.expect(item.product_name).to.be.a('string');\n    pm.expect(item.size).to.be.a('string');\n    pm.expect(item.color).to.be.a('string');\n    pm.expect(Number(item.price)).to.be.above(0);\n    pm.expect(item.quantity).to.be.above(0);\n    pm.expect(item.stock_quantity).to.be.at.least(0);\n  });\n});",
+                  "",
+                  "let subtotalAgorot = 0;",
+                  "cart.items.forEach(item => {\n  subtotalAgorot += Math.round(Number(item.price) * 100) * item.quantity;\n});",
+                  "pm.collectionVariables.set('expectedSubtotal', subtotalAgorot / 100);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add two items at once",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items"]
+            },
+            "description": "Adds variant 2 (Cotton T-shirt, M, white, 8 in stock) and variant 5 (Cotton T-shirt, L, black, 2 in stock). Stores both new cart item ids in cartItemId and secondCartItemId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"variant_id\": 2,\n      \"quantity\": 1\n    },\n    {\n      \"variant_id\": 5,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "const cart = pm.response.json();",
+                  "const firstItem = cart.items.find(item => item.variant_id === 2);",
+                  "const secondItem = cart.items.find(item => item.variant_id === 5);",
+                  "",
+                  "pm.test('the cart now holds both variants', () => {\n  pm.expect(firstItem).to.not.be.undefined;\n  pm.expect(secondItem).to.not.be.undefined;\n});",
+                  "",
+                  "pm.test('every item holds at least the requested unit', () => {\n  pm.expect(firstItem.quantity).to.be.at.least(1);\n  pm.expect(secondItem.quantity).to.be.at.least(1);\n});",
+                  "",
+                  "pm.collectionVariables.set('cartItemId', firstItem.id);",
+                  "pm.collectionVariables.set('secondCartItemId', secondItem.id);",
+                  "pm.collectionVariables.set('quantityAfterFirstAdd', firstItem.quantity);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add the same variant again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items"]
+            },
+            "description": "The second add must merge into the existing item instead of creating a second row.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"variant_id\": 2,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "const cart = pm.response.json();",
+                  "const addedItem = cart.items.find(item => item.variant_id === 2);",
+                  "const previousQuantity = Number(pm.collectionVariables.get('quantityAfterFirstAdd'));",
+                  "",
+                  "pm.test('merges the unit into the existing item', () => {\n  pm.expect(addedItem.quantity).to.eql(previousQuantity + 1);\n});",
+                  "",
+                  "pm.test('the cart holds the variant only once', () => {\n  const rows = cart.items.filter(item => item.variant_id === 2);\n  pm.expect(rows.length).to.eql(1);\n});",
+                  "",
+                  "pm.collectionVariables.set('quantityAfterFirstAdd', addedItem.quantity);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a variant that is out of stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items"]
+            },
+            "description": "Variant 8 (Button-down shirt, L, white) is seeded with 0 in stock.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"variant_id\": 8,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409', () => pm.response.to.have.status(409));",
+                  "pm.test('says how many units are in stock', () => {\n  pm.expect(pm.response.json().error.message).to.include('Only 0 units');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a variant that does not exist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    {\n      \"variant_id\": 9999,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an empty items list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change the quantity of an item",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{cartItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "{{cartItemId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const item = pm.response.json();",
+                  "",
+                  "pm.test('returns the item with the new quantity', () => {\n  pm.expect(item.quantity).to.eql(5);\n});",
+                  "",
+                  "pm.test('returns the item that was asked for', () => {\n  pm.expect(item.id).to.eql(Number(pm.collectionVariables.get('cartItemId')));\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a quantity above the stock",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{cartItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "{{cartItemId}}"]
+            },
+            "description": "Variant 2 has 8 units in stock.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 99\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 409', () => pm.response.to.have.status(409));",
+                  "pm.test('says how many units are in stock', () => {\n  pm.expect(pm.response.json().error.message).to.include('Only 8 units');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an item of another customer",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/3",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "3"]
+            },
+            "description": "Cart item 3 belongs to the seeded cart of user 3, so user 2 must not see it or change it.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('does not reveal that the item exists', () => {\n  pm.expect(pm.response.json().error.message).to.eql('Cart item not found');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the item from the cart",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{cartItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "{{cartItemId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 204 without a body', () => {\n  pm.response.to.have.status(204);\n  pm.expect(pm.response.text()).to.be.empty;\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject removing the same item twice",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{cartItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "{{cartItemId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the second item from the cart",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/{{secondCartItemId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "{{secondCartItemId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 204 without a body', () => {\n  pm.response.to.have.status(204);\n  pm.expect(pm.response.text()).to.be.empty;\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a cart item id that is not a number",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/items/abc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "items", "abc"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get the cart after the changes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart"]
+            },
+            "description": "The cart must be back to the seeded items, without the variants that were added and removed."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const cart = pm.response.json();",
+                  "",
+                  "pm.test('no longer holds the removed variants', () => {\n  const removedItems = cart.items.filter(item => item.variant_id === 2 || item.variant_id === 5);\n  pm.expect(removedItems.length).to.eql(0);\n});",
+                  "",
+                  "pm.test('the subtotal is back to the value from the start', () => {\n  let subtotalAgorot = 0;\n  cart.items.forEach(item => {\n    subtotalAgorot += Math.round(Number(item.price) * 100) * item.quantity;\n  });\n  pm.expect(subtotalAgorot / 100).to.eql(Number(pm.collectionVariables.get('expectedSubtotal')));\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote the cart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/quote",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "quote"]
+            },
+            "description": "Returns the price before discounts. The promotion and coupon engine is not built yet.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const quote = pm.response.json();",
+                  "",
+                  "pm.test('returns the subtotal as a number', () => {\n  pm.expect(quote.subtotal).to.be.a('number');\n});",
+                  "",
+                  "const expectedSubtotal = pm.collectionVariables.get('expectedSubtotal');",
+                  "",
+                  "if (expectedSubtotal) {\n  pm.test('the subtotal matches the sum of the cart items', () => {\n    pm.expect(quote.subtotal).to.eql(Number(expectedSubtotal));\n  });\n}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Quote the cart with a coupon code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/quote",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "quote"]
+            },
+            "description": "The coupon code is validated but not applied yet, so the subtotal stays the same.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coupon_code\": \"WELCOME10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still returns the subtotal as a number', () => {\n  pm.expect(pm.response.json().subtotal).to.be.a('number');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a quote body with a coupon code that is not text",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-user-id",
+                "value": "{{customerId}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/cart/quote",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "cart", "quote"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"coupon_code\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "description": "Customer order history. Order 1 belongs to the seeded user 2.",
+      "item": [
+        {
+          "name": "Get my order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "1"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const order = pm.response.json();",
+                  "",
+                  "pm.test('returns the order with its items', () => {\n  pm.expect(order.id).to.eql(1);\n  pm.expect(order.items).to.be.an('array');\n  pm.expect(order.items.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('returns the money as numbers', () => {\n  pm.expect(Number(order.subtotal)).to.be.above(0);\n  pm.expect(Number(order.total_amount)).to.be.above(0);\n});",
+                  "",
+                  "pm.test('every item keeps its price at the time of the purchase', () => {\n  order.items.forEach(item => {\n    pm.expect(Number(item.unit_price)).to.be.above(0);\n    pm.expect(item.quantity).to.be.above(0);\n  });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject an order that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/9999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "orders", "9999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('says the order was not found', () => {\n  pm.expect(pm.response.json().error.message).to.include('Order not found');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin: products",
+      "description": "Catalog management. The create request adds one product on every run and the delete request only hides it, so run npm run db:seed to start from clean data.",
+      "item": [
+        {
+          "name": "List every product, hidden ones included",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const products = pm.response.json();",
+                  "",
+                  "pm.test('returns a non empty list', () => {\n  pm.expect(products.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('includes the hidden products', () => {\n  const hiddenProducts = products.filter(product => product.is_active === false);\n  pm.expect(hiddenProducts.length).to.be.above(0);\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a product with two variants",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products"]
+            },
+            "description": "Stores the new ids in newProductId and newVariantId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"name\": \"Postman test tee\",\n  \"description\": \"Created by the Postman collection\",\n  \"price\": 59.9,\n  \"gender\": \"unisex\",\n  \"image_url\": \"https://picsum.photos/seed/mode-postman/600/800\",\n  \"variants\": [\n    {\n      \"size\": \"M\",\n      \"color\": \"black\",\n      \"stock_quantity\": 4\n    },\n    {\n      \"size\": \"L\",\n      \"color\": \"black\",\n      \"stock_quantity\": 2\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', () => pm.response.to.have.status(201));",
+                  "const product = pm.response.json();",
+                  "",
+                  "pm.test('returns the product with both variants', () => {\n  pm.expect(product.variants).to.be.an('array');\n  pm.expect(product.variants.length).to.eql(2);\n});",
+                  "",
+                  "pm.test('keeps the price that was sent', () => {\n  pm.expect(Number(product.price)).to.eql(59.9);\n});",
+                  "",
+                  "pm.collectionVariables.set('newProductId', product.id);",
+                  "pm.collectionVariables.set('newVariantId', product.variants[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update the product",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{newProductId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products", "{{newProductId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"name\": \"Postman test tee, updated\",\n  \"description\": \"Updated by the Postman collection\",\n  \"price\": 49.9,\n  \"gender\": \"unisex\",\n  \"image_url\": \"https://picsum.photos/seed/mode-postman/600/800\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const product = pm.response.json();",
+                  "",
+                  "pm.test('returns the updated product', () => {\n  pm.expect(product.name).to.eql('Postman test tee, updated');\n  pm.expect(Number(product.price)).to.eql(49.9);\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update the stock of a variant",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{newProductId}}/variants/{{newVariantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products", "{{newProductId}}", "variants", "{{newVariantId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"stock_quantity\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const variant = pm.response.json();",
+                  "",
+                  "pm.test('returns the variant with the new stock', () => {\n  pm.expect(variant.id).to.eql(Number(pm.collectionVariables.get('newVariantId')));\n  pm.expect(variant.stock_quantity).to.eql(9);\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a product without variants",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"name\": \"Postman test tee without variants\",\n  \"description\": null,\n  \"price\": 59.9,\n  \"gender\": \"unisex\",\n  \"image_url\": null,\n  \"variants\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the product from the catalog",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products/{{newProductId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products", "{{newProductId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 204 without a body', () => {\n  pm.response.to.have.status(204);\n  pm.expect(pm.response.text()).to.be.empty;\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "The removed product is gone for customers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products/{{newProductId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "products", "{{newProductId}}"]
+            },
+            "description": "The row stays in the database with is_active false, so the public route answers 404."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin: orders",
+      "description": "Every order in the store, with a status filter and a status update.",
+      "item": [
+        {
+          "name": "List every order",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders"]
+            },
+            "description": "Stores the first order id in adminOrderId."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const orders = pm.response.json();",
+                  "",
+                  "pm.test('returns a non empty list', () => {\n  pm.expect(orders.length).to.be.above(0);\n});",
+                  "",
+                  "pm.test('includes the customer of every order', () => {\n  orders.forEach(order => {\n    pm.expect(order.customer_name).to.be.a('string');\n    pm.expect(order.customer_email).to.be.a('string');\n  });\n});",
+                  "",
+                  "pm.collectionVariables.set('adminOrderId', orders[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter orders by status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders?status=pending",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const orders = pm.response.json();",
+                  "",
+                  "pm.test('returns only pending orders', () => {\n  orders.forEach(order => {\n    pm.expect(order.status).to.eql('pending');\n  });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a status filter that does not exist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders?status=lost",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "lost"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update the status of an order",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{adminOrderId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders", "{{adminOrderId}}", "status"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"processing\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', () => pm.response.to.have.status(200));",
+                  "const order = pm.response.json();",
+                  "",
+                  "pm.test('returns the order with the new status', () => {\n  pm.expect(order.id).to.eql(Number(pm.collectionVariables.get('adminOrderId')));\n  pm.expect(order.status).to.eql('processing');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a status that does not exist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/{{adminOrderId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders", "{{adminOrderId}}", "status"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"lost\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', () => pm.response.to.have.status(400));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a status update on an order that does not exist",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/orders/9999/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "orders", "9999", "status"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"shipped\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 404', () => pm.response.to.have.status(404));",
+                  "pm.test('returns the shared error shape', () => {\n  pm.expect(pm.response.json().error.message).to.be.a('string');\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "customerId",
+      "value": "2"
+    },
+    {
+      "key": "otherCustomerId",
+      "value": "3"
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "variantId",
+      "value": "2"
+    },
+    {
+      "key": "cartItemId",
+      "value": "1"
+    },
+    {
+      "key": "secondCartItemId",
+      "value": "2"
+    },
+    {
+      "key": "newProductId",
+      "value": "27"
+    },
+    {
+      "key": "newVariantId",
+      "value": "57"
+    },
+    {
+      "key": "adminOrderId",
+      "value": "1"
+    },
+    {
+      "key": "expectedSubtotal",
+      "value": ""
+    },
+    {
+      "key": "quantityAfterFirstAdd",
+      "value": "1"
+    }
+  ]
+}

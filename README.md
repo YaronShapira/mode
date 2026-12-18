@@ -103,6 +103,8 @@ npm run test:coverage # unit tests, fails below 80% coverage per file
 
 The Prettier style lives once in `.prettierrc` at the repo root, and both folders use it.
 
+A Git hook runs on every commit. `npm install` in `server/` sets it up (from `.husky/`): before a commit, ESLint fixes and Prettier formats the files you staged, in `server/` and `client/`. If a lint error is left that ESLint cannot fix, the commit stops and shows it.
+
 ## Team
 
 - Yaron Shapira

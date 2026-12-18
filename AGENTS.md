@@ -118,7 +118,7 @@ Do not hand format code or argue about quotes and commas. Run `npm run format` a
 
 ### ESLint enforces most of this file
 
-`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself.
+`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself. A pre-commit hook also runs ESLint and Prettier on the staged files and stops the commit if an error is left. Fix the error; never skip the hook with `--no-verify`.
 
 - Single-letter names, a missing brace on an `if`, `==` instead of `===`.
 - A missing blank line before an `if`, a loop, a `return`, or after a block of declarations.

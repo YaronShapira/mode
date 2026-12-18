@@ -1,8 +1,12 @@
 import js from '@eslint/js';
+import vitest from '@vitest/eslint-plugin';
 import prettier from 'eslint-config-prettier';
 import { defineConfig } from 'eslint/config';
+import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+const testFiles = ['src/**/*.test.ts'];
 
 const databaseImports = {
   group: ['**/db/pool*', 'pg'],
@@ -14,11 +18,80 @@ const repositoryImports = {
   message: 'Controllers and routes call services, never repositories.',
 };
 
+const arrayMethods = 'map|flatMap|filter|forEach|reduce|some|every|find|findIndex';
+
+const nestedArrayCallback = {
+  selector: `CallExpression[callee.property.name=/^(${arrayMethods})$/] :function CallExpression[callee.property.name=/^(${arrayMethods})$/]`,
+  message: 'Nested array callbacks are hard to read. Use a for...of loop and push.',
+};
+
+const awaitInsideCall = {
+  selector: 'CallExpression > AwaitExpression.arguments',
+  message: 'Await into a named const first, then pass the const.',
+};
+
+const awaitInsideIf = {
+  selector: 'IfStatement > AwaitExpression.test, IfStatement > UnaryExpression.test > AwaitExpression',
+  message: 'Await into a named const first, then test the const.',
+};
+
+const errorWrappedInObject = {
+  selector: "CallExpression[callee.property.name='error'] > ObjectExpression > Property[key.name='error']",
+  message: 'Pass the error as is: console.error(message, error).',
+};
+
 export default defineConfig([
   { ignores: ['coverage'] },
   js.configs.recommended,
-  tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
+
+  tseslint.configs.strict,
+  tseslint.configs.stylistic,
+
+  {
+    files: ['src/**/*.ts'],
+    ignores: testFiles,
+    extends: [sonarjs.configs.recommended],
+    rules: {
+      'sonarjs/argument-type': 'off',
+      'sonarjs/function-return-type': 'off',
+      'sonarjs/deprecation': 'off',
+      'sonarjs/unused-import': 'off',
+      'sonarjs/no-unused-vars': 'off',
+      'sonarjs/no-dead-store': 'off',
+      'sonarjs/no-undefined-argument': 'off',
+      'sonarjs/null-dereference': 'off',
+      'sonarjs/class-name': 'off',
+      'sonarjs/todo-tag': 'off',
+      'sonarjs/fixme-tag': 'off',
+      'sonarjs/no-os-command-from-path': 'off',
+      'sonarjs/no-alphabetical-sort': 'off',
+      'sonarjs/super-linear-regex': 'off',
+      'sonarjs/cognitive-complexity': 'warn',
+    },
+  },
+
+  {
+    files: ['src/**/*.ts'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/return-await': ['error', 'error-handling-correctness-only'],
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/restrict-template-expressions': 'error',
+      '@typescript-eslint/no-base-to-string': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      '@typescript-eslint/prefer-optional-chain': 'error',
+      '@typescript-eslint/only-throw-error': 'error',
+      '@typescript-eslint/prefer-promise-reject-errors': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/require-array-sort-compare': 'error',
+    },
+  },
+
   {
     files: ['src/**/*.service.ts'],
     rules: {
@@ -31,13 +104,57 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: [databaseImports, repositoryImports] }],
     },
   },
+
   prettier,
+
   {
     rules: {
       curly: ['error', 'all'],
       eqeqeq: ['error', 'always'],
       'id-length': ['error', { min: 2 }],
+      'max-depth': ['error', 4],
       '@typescript-eslint/no-unused-vars': ['error', { args: 'none' }],
+
+      'no-fallthrough': ['error', { allowEmptyCase: true }],
+      'padding-line-between-statements': [
+        'error',
+        { blankLine: 'always', prev: '*', next: ['return', 'if', 'for', 'block-like'] },
+        { blankLine: 'always', prev: ['const', 'let'], next: '*' },
+        { blankLine: 'any', prev: ['const', 'let'], next: ['const', 'let'] },
+        { blankLine: 'always', prev: 'block-like', next: '*' },
+      ],
+      'lines-between-class-members': ['error', 'always', { exceptAfterSingleLine: true }],
+      'object-shorthand': 'error',
+      'prefer-template': 'error',
+      'no-else-return': ['error', { allowElseIf: false }],
+      'no-unneeded-ternary': 'error',
+      'no-useless-rename': 'error',
+      'prefer-arrow-callback': 'error',
+      'prefer-spread': 'error',
+
+      'arrow-body-style': ['error', 'as-needed'],
+      'dot-notation': 'error',
+      'no-useless-return': 'error',
+      'guard-for-in': 'error',
+      'no-duplicate-imports': 'error',
+      'no-useless-concat': 'error',
+      'default-param-last': 'error',
+      'no-lonely-if': 'error',
+      radix: 'error',
+      'no-param-reassign': 'error',
+      'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
+      'no-restricted-syntax': ['error', nestedArrayCallback, awaitInsideCall, awaitInsideIf, errorWrappedInObject],
+    },
+  },
+
+  {
+    files: testFiles,
+    plugins: { vitest },
+    rules: {
+      'vitest/no-focused-tests': 'error',
+      'vitest/valid-expect': 'error',
+      'vitest/no-conditional-expect': 'error',
+      'no-restricted-syntax': ['error', nestedArrayCallback, awaitInsideIf, errorWrappedInObject],
     },
   },
 ]);

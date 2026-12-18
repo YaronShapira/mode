@@ -28,6 +28,7 @@ export const productsService = {
     const product = await productsRepository.insertProductWithVariants(input);
 
     console.info(`Product ${product.id} created with ${product.variants.length} variants`);
+
     return product;
   },
 
@@ -59,6 +60,7 @@ export const productsService = {
     }
 
     console.info(`Variant ${variantId} stock set to ${stockQuantity}`);
+
     return variant;
   },
 };

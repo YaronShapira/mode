@@ -8,6 +8,7 @@ const request = { method: 'GET', originalUrl: '/api/products/1' } as Request;
 
 function sendError(error: unknown) {
   const response = { status: vi.fn(), json: vi.fn() };
+
   response.status.mockReturnValue(response);
 
   errorHandler(error, request, response as unknown as Response, vi.fn());
@@ -67,7 +68,7 @@ describe('errorHandler', () => {
   });
 
   it('answers 500 and logs any other error', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockReturnValue(undefined);
 
     const unexpectedError = new Error('boom');
 

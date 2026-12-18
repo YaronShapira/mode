@@ -31,7 +31,7 @@ const orderItem: OrderItem = {
 
 describe('ordersService', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -41,6 +41,7 @@ describe('ordersService', () => {
   describe('getAllOrders', () => {
     it('returns the orders for the given status', async () => {
       const foundOrders = [{ ...order, customer_name: 'Test Buyer', customer_email: 'buyer@example.com' }];
+
       vi.spyOn(ordersRepository, 'findAllOrders').mockResolvedValue(foundOrders);
 
       const pendingOrders = await ordersService.getAllOrders('pending');

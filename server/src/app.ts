@@ -8,6 +8,8 @@ import { adminProductsRouter, productsRouter } from './modules/products/products
 
 export const app = express();
 
+app.disable('x-powered-by');
+
 app.use(express.json());
 
 app.use('/api/health', healthRouter);

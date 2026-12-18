@@ -60,6 +60,7 @@ export const productsRepository = {
            RETURNING *`,
           [product.id, variant.size, variant.color, variant.stock_quantity],
         );
+
         variants.push(variantResult.rows[0]);
       }
 

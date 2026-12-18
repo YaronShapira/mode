@@ -36,6 +36,7 @@ export const cartsService = {
     await cartsRepository.upsertCartItems(cart.id, items);
 
     console.info(`Cart ${cart.id} received ${items.length} items`);
+
     return getCartWithItems(userId);
   },
 

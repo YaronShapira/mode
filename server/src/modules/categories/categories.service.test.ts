@@ -10,6 +10,7 @@ describe('categoriesService', () => {
   describe('getAllCategories', () => {
     it('returns every category', async () => {
       const foundCategories = [{ id: 1, name: 'Shirts', description: null }];
+
       vi.spyOn(categoriesRepository, 'findAllCategories').mockResolvedValue(foundCategories);
 
       const categories = await categoriesService.getAllCategories();

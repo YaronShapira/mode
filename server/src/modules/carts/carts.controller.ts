@@ -39,6 +39,7 @@ export const cartsController = {
 
   async quoteCart(request: Request, response: Response) {
     const userId = customerIdSchema.parse(request.header('x-user-id'));
+
     cartQuoteSchema.parse(request.body ?? {});
     const quote = await cartsService.getCartQuote(userId);
 

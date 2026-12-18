@@ -28,6 +28,7 @@ export const ordersService = {
     }
 
     console.info(`Order ${orderId} status changed to ${status}`);
+
     return order;
   },
 };

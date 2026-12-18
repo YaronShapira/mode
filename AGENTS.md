@@ -12,13 +12,13 @@ That last point drives most of the rules below. Code we cannot explain is worth 
 
 ## Stack
 
-| Part            | What we use                                                                                                               |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                                                        |
-| `client/`       | React + Vite                                                                                                              |
-| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step                                        |
-| Database        | PostgreSQL, queried with plain SQL through `pg`                                                                           |
-| Lint and format | ESLint (with typescript-eslint) and Prettier, set up inside `server/` and `client/`, one shared `.prettierrc` at the root |
+| Part            | What we use                                                                                                                                                                  |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                                                                                                           |
+| `client/`       | React + Vite                                                                                                                                                                 |
+| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step                                                                                           |
+| Database        | PostgreSQL, queried with plain SQL through `pg`                                                                                                                              |
+| Lint and format | ESLint 10 (typescript-eslint strict and stylistic, SonarJS, the house rules below) and Prettier, set up inside `server/` and `client/`, one shared `.prettierrc` at the root |
 
 Do not add a library when a few lines of our own code do the job. Every new dependency needs a reason we can say out loud.
 
@@ -115,6 +115,20 @@ for (const cartItem of cartItems) {
 ### Formatting is Prettier's job
 
 Do not hand format code or argue about quotes and commas. Run `npm run format` and move on.
+
+### ESLint enforces most of this file
+
+`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself.
+
+- Single-letter names, a missing brace on an `if`, `==` instead of `===`.
+- A missing blank line before an `if`, a loop, a `return`, or after a block of declarations.
+- A nested array callback (a `.map` or `.filter` inside another one's callback). Use a `for...of` loop.
+- `await` inside a call or inside an `if (...)`, like `response.json(await x)`. Await into a named const first.
+- A promise nobody awaits, an `async` callback where a normal one is expected, or `await` on something that is not a promise.
+- An object inside a template string, which prints `[object Object]`.
+- `console.log`. Use `console.info`, `console.warn` or `console.error`, and pass an error as is: `console.error(message, error)`.
+- Blocks nested more than 4 deep, `parseInt` without `10`, changing a function's parameter, and the SonarJS bug and security checks.
+- In tests: `it.only`, a wrong `expect`, or an `expect` inside an `if` or a `catch`.
 
 ## 4. TypeScript
 
@@ -274,7 +288,7 @@ Rules:
 - Assert the arguments the service passes to the repository (`toHaveBeenCalledWith(1, 10, 3)`), and give test data different ids (`id: 1`, `user_id: 7`), or a mixed up argument still passes.
 - For an error path, check that nothing was logged: `expect(console.info).not.toHaveBeenCalled()`.
 - Group by function, and name each test with the scenario and the expected result: `throws 404 when the product does not exist`.
-- Silence logs with `vi.spyOn(console, 'info').mockImplementation(() => {})`, and assert the log line where the service is supposed to log.
+- Silence logs with `vi.spyOn(console, 'info').mockReturnValue(undefined)`, and assert the log line where the service is supposed to log.
 
 ```ts
 describe('productsService', () => {

@@ -20,7 +20,7 @@ const variant: Variant = { id: 10, product_id: 1, size: 'M', color: 'white', sto
 
 describe('productsService', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockReturnValue(undefined);
   });
 
   afterEach(() => {
@@ -30,6 +30,7 @@ describe('productsService', () => {
   describe('getActiveProducts', () => {
     it('returns the products the repository finds for the query', async () => {
       const foundProducts = [{ ...product, total_stock: 8 }];
+
       vi.spyOn(productsRepository, 'findActiveProducts').mockResolvedValue(foundProducts);
 
       const activeProducts = await productsService.getActiveProducts({ search: 'shirt' });
@@ -64,6 +65,7 @@ describe('productsService', () => {
   describe('getAllProducts', () => {
     it('returns every product, hidden ones included', async () => {
       const hiddenProduct = { ...product, id: 2, is_active: false };
+
       vi.spyOn(productsRepository, 'findAllProducts').mockResolvedValue([product, hiddenProduct]);
 
       const allProducts = await productsService.getAllProducts();
@@ -83,6 +85,7 @@ describe('productsService', () => {
         image_url: null,
         variants: [{ size: 'M', color: 'white', stock_quantity: 8 }],
       };
+
       vi.spyOn(productsRepository, 'insertProductWithVariants').mockResolvedValue({ ...product, variants: [variant] });
 
       const createdProduct = await productsService.createProduct(input);

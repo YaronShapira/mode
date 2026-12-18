@@ -20,7 +20,7 @@ const cartItem: CartItemWithVariant = {
 
 describe('cartsService', () => {
   beforeEach(() => {
-    vi.spyOn(console, 'info').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockReturnValue(undefined);
   });
 
   afterEach(() => {

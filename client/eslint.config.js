@@ -4,8 +4,11 @@ import { defineConfig } from 'eslint/config';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import sonarjs from 'eslint-plugin-sonarjs';
+import vitest from '@vitest/eslint-plugin';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+
+const testFiles = ['src/**/*.test.{ts,tsx}'];
 
 const arrayMethods = 'map|flatMap|filter|forEach|reduce|some|every|find|findIndex';
 
@@ -41,6 +44,7 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.{ts,tsx}'],
+    ignores: testFiles,
     extends: [sonarjs.configs.recommended],
     rules: {
       'sonarjs/argument-type': 'off',
@@ -116,6 +120,16 @@ export default defineConfig([
       'no-param-reassign': 'error',
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
       'no-restricted-syntax': ['error', nestedArrayCallback, awaitInsideCall, awaitInsideIf, errorWrappedInObject],
+    },
+  },
+  {
+    files: testFiles,
+    plugins: { vitest },
+    rules: {
+      'vitest/no-focused-tests': 'error',
+      'vitest/valid-expect': 'error',
+      'vitest/no-conditional-expect': 'error',
+      'no-restricted-syntax': ['error', nestedArrayCallback, awaitInsideIf, errorWrappedInObject],
     },
   },
 ]);

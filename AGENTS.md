@@ -270,6 +270,8 @@ Write a comment only when, without it, the next person to edit that line will pr
 
 Unit tests use Vitest (same API as Jest: `describe`, `it`, `expect`, `vi.fn()`, `vi.spyOn()`).
 
+The client tests components with Vitest and React Testing Library in a fake browser (jsdom). Find elements the way a user does, by text or role (`screen.findByText`, `screen.getByRole`), and stub `fetch` with `vi.stubGlobal`. See `client/src/App.test.tsx`.
+
 What gets unit tests, and what does not:
 
 | Test                                                                      | Do not test                                                 |

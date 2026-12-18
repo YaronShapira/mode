@@ -92,12 +92,12 @@ npm run lint          # ESLint: bugs and code rules
 npm run format        # Prettier: rewrites formatting
 npm run format:check  # Prettier: only reports
 npm run typecheck     # TypeScript: type errors
+npm test              # unit tests
 ```
 
 In `server/` only:
 
 ```bash
-npm test              # unit tests
 npm run test:coverage # unit tests, fails below 80% coverage per file
 ```
 

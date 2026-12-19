@@ -7,6 +7,8 @@ const foreignKeyViolationCode = '23503';
 const numberOutOfRangeCode = '22003';
 
 export const errorHandler: ErrorRequestHandler = (error, request, response, next) => {
+  const { type, code } = error as { type?: string; code?: string };
+
   if (error instanceof HttpError) {
     response.status(error.status).json({ error: { message: error.message } });
 
@@ -19,25 +21,25 @@ export const errorHandler: ErrorRequestHandler = (error, request, response, next
     return;
   }
 
-  if (error.type === 'entity.parse.failed') {
+  if (type === 'entity.parse.failed') {
     response.status(400).json({ error: { message: 'Request body is not valid JSON' } });
 
     return;
   }
 
-  if (error.code === uniqueViolationCode) {
+  if (code === uniqueViolationCode) {
     response.status(409).json({ error: { message: 'This record already exists' } });
 
     return;
   }
 
-  if (error.code === foreignKeyViolationCode) {
+  if (code === foreignKeyViolationCode) {
     response.status(400).json({ error: { message: 'A related record does not exist' } });
 
     return;
   }
 
-  if (error.code === numberOutOfRangeCode) {
+  if (code === numberOutOfRangeCode) {
     response.status(400).json({ error: { message: 'A number is out of range' } });
 
     return;

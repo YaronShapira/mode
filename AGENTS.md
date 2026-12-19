@@ -118,7 +118,7 @@ Do not hand format code or argue about quotes and commas. Run `npm run format` a
 
 ### ESLint enforces most of this file
 
-`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself. A pre-commit hook also runs ESLint and Prettier on the staged files and stops the commit if an error is left. Fix the error; never skip the hook with `--no-verify`.
+`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself. A pre-commit hook also runs ESLint and Prettier on the staged files and stops the commit if an error is left, and a pre-push hook runs the typecheck and the unit tests. Fix the error; never skip a hook with `--no-verify`.
 
 - Single-letter names, a missing brace on an `if`, `==` instead of `===`.
 - A missing blank line before an `if`, a loop, a `return`, or after a block of declarations.
@@ -126,6 +126,7 @@ Do not hand format code or argue about quotes and commas. Run `npm run format` a
 - `await` inside a call or inside an `if (...)`, like `response.json(await x)`. Await into a named const first.
 - A promise nobody awaits, an `async` callback where a normal one is expected, or `await` on something that is not a promise.
 - An object inside a template string, which prints `[object Object]`.
+- Using a value typed `any`, like a field of an untyped error. Give it a type first.
 - `console.log`. Use `console.info`, `console.warn` or `console.error`, and pass an error as is: `console.error(message, error)`.
 - Blocks nested more than 4 deep, `parseInt` without `10`, changing a function's parameter, and the SonarJS bug and security checks.
 - In tests: `it.only`, a wrong `expect`, or an `expect` inside an `if` or a `catch`.
@@ -140,7 +141,8 @@ Do not hand format code or argue about quotes and commas. Run `npm run format` a
 - Only syntax that Node can strip is allowed: no `enum`, no `namespace`, no constructor parameter properties. Use a union of strings instead of an enum: `type OrderStatus = 'paid' | 'shipped'`. `tsc` enforces this.
 - Keep TypeScript simple: plain `interface`s, type annotations on parameters and return values, and string unions. No `satisfies`, no generics of our own, no conditional or mapped types, no function overloads. If a type needs explaining, it is too clever.
 - An unused parameter keeps its normal name, with no `_` prefix: `async listCategories(request: Request, response: Response)` is fine even when `request` is unused. ESLint and `tsc` are set up to allow it.
-- Run `npm run typecheck` before pushing. Type errors do not stop the server from running, so only this command catches them.
+- Type errors do not stop the server from running, so a pre-push hook runs `npm run typecheck` and the unit tests in both folders, and stops the push if either fails.
+- An item read from an array can be missing: `rows[0]` is typed `Row | undefined`, so check it before using it. A query that must return a row throws a clear error when it does not.
 
 ## 5. Server structure
 
@@ -251,7 +253,7 @@ Write a comment only when, without it, the next person to edit that line will pr
 ## 9. Database
 
 - Always use parameterized queries (`$1`, `$2`). Never build SQL by joining strings with user input.
-- Money is stored as `NUMERIC(10,2)` in the database and calculated in agorot (whole numbers) in our code, so totals never get floating point errors.
+- Money is stored as `NUMERIC(10,2)` in the database and calculated in agorot (whole numbers) in our code, so totals never get floating point errors. Turn each price into agorot with `Math.round(price * 100)`, do every sum and discount on whole numbers, round again after a percentage (`Math.round(totalAgorot * 0.9)`), and divide by 100 only in the value you return. `getCartQuote` in `carts.service.ts` shows it.
 - A write followed by a read of the same data belongs in one transaction.
 - A transaction runs on one client taken from the pool, and every query in it uses that same client. Always release the client in `finally`.
 - Never run `Promise.all` over a list that comes from data (rows, cart items, users) against the database. Use one bulk query (`WHERE id = ANY($1)`), or a plain `for...of` loop with `await`.

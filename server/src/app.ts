@@ -1,4 +1,5 @@
 import express from 'express';
+import helmet from 'helmet';
 import { errorHandler } from './middleware/error-handler.ts';
 import { cartsRouter } from './modules/carts/carts.routes.ts';
 import { categoriesRouter } from './modules/categories/categories.routes.ts';
@@ -8,7 +9,7 @@ import { adminProductsRouter, productsRouter } from './modules/products/products
 
 export const app = express();
 
-app.disable('x-powered-by');
+app.use(helmet());
 
 app.use(express.json());
 

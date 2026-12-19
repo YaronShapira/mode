@@ -1,0 +1,2 @@
+cd server && npm run typecheck && npm test
+cd ../client && npm run typecheck && npm test

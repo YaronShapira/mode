@@ -51,6 +51,10 @@ export const productsRepository = {
       );
       const product = productResult.rows[0];
 
+      if (!product) {
+        throw new Error('Inserting the product returned no row');
+      }
+
       const variants: Variant[] = [];
 
       for (const variant of input.variants) {
@@ -61,7 +65,13 @@ export const productsRepository = {
           [product.id, variant.size, variant.color, variant.stock_quantity],
         );
 
-        variants.push(variantResult.rows[0]);
+        const insertedVariant = variantResult.rows[0];
+
+        if (!insertedVariant) {
+          throw new Error(`Inserting a variant for product ${product.id} returned no row`);
+        }
+
+        variants.push(insertedVariant);
       }
 
       await client.query('COMMIT');

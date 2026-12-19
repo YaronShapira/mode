@@ -14,7 +14,13 @@ export const cartsRepository = {
 
       await client.query('COMMIT');
 
-      return rows[0];
+      const cart = rows[0];
+
+      if (!cart) {
+        throw new Error(`No cart found for user ${userId} right after creating it`);
+      }
+
+      return cart;
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;

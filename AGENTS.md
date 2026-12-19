@@ -12,13 +12,13 @@ That last point drives most of the rules below. Code we cannot explain is worth 
 
 ## Stack
 
-| Part            | What we use                                                                                                                                                                  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                                                                                                           |
-| `client/`       | React + Vite                                                                                                                                                                 |
-| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step                                                                                           |
-| Database        | PostgreSQL, queried with plain SQL through `pg`                                                                                                                              |
-| Lint and format | ESLint 10 (typescript-eslint strict and stylistic, SonarJS, the house rules below) and Prettier, set up inside `server/` and `client/`, one shared `.prettierrc` at the root |
+| Part            | What we use                                                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Language        | TypeScript everywhere, strict mode, TypeScript 6.0                                                                                                                 |
+| `client/`       | React + Vite                                                                                                                                                       |
+| `server/`       | Node.js 22 + Express 5. Node runs the `.ts` files directly, there is no build step                                                                                 |
+| Database        | PostgreSQL, queried with plain SQL through `pg`                                                                                                                    |
+| Lint and format | ESLint 10 (typescript-eslint strict and stylistic, SonarJS, house rules) and Prettier, set up inside `server/` and `client/`, one shared `.prettierrc` at the root |
 
 Do not add a library when a few lines of our own code do the job. Every new dependency needs a reason we can say out loud.
 
@@ -39,110 +39,27 @@ Before adding any guard, check, branch, field or parameter, name what actually b
 
 ## 2. Names
 
-- Never use single letter names, not even in `map`, `filter` or `forEach`. ESLint enforces this.
 - Say what the value holds: `cartItems`, `remainingStock`, `appliedPromotions`. Avoid vague names like `data`, `result`, `tmp`, `item` when a better one exists.
 - Booleans start with `is` or `has`: `isActive`, `isStackable`, `hasStock`. Database columns too.
 - Functions that return something start with `get`: `getCartTotal`, `getProductById`.
 - When changing existing code, keep the names already there unless they are wrong.
 
-## 3. Shape of the code
+## 3. Lint, format and hooks
 
-### Always use braces on `if`
+ESLint, Prettier and `tsc` enforce the mechanical style (braces on every `if`, blank lines between blocks, names of at least two letters, no nested array callbacks, no `any`, no `await` inside a call, and more), so those rules are not repeated here. Run `npm run lint:fix` and `npm run format`, then fix what is left by hand.
 
-ESLint enforces this.
+The pre-commit hook lints and formats the staged files, and the pre-push hook runs the typecheck and the unit tests. Never skip a hook with `--no-verify`.
 
-```ts
-// NO
-if (!user) return response.status(401).end();
-
-// YES
-if (!user) {
-  return response.status(401).end();
-}
-```
-
-### Let the code breathe
-
-Separate logical blocks with a blank line: the declarations, each loop, each `if`, and the final `return`. Lines that do one thing together stay together.
-
-```ts
-// NO
-const cartItems = await getCartItems(userId);
-let subtotal = 0;
-for (const cartItem of cartItems) {
-  subtotal += cartItem.unitPrice * cartItem.quantity;
-}
-if (subtotal === 0) {
-  return null;
-}
-return subtotal;
-
-// YES
-const cartItems = await getCartItems(userId);
-
-let subtotal = 0;
-
-for (const cartItem of cartItems) {
-  subtotal += cartItem.unitPrice * cartItem.quantity;
-}
-
-if (subtotal === 0) {
-  return null;
-}
-
-return subtotal;
-```
-
-### No nested callbacks
-
-A single flat `.map(product => product.id)` or `.filter(variant => variant.stock > 0)` is fine.
-If a callback calls another helper or contains another callback, use a plain `for...of` loop instead.
-
-```ts
-// NO
-const units = cartItems.flatMap(cartItem => Array.from({ length: cartItem.quantity }, () => toUnit(cartItem)));
-
-// YES
-const units = [];
-
-for (const cartItem of cartItems) {
-  for (let count = 0; count < cartItem.quantity; count++) {
-    units.push({ variantId: cartItem.variantId, price: cartItem.unitPrice });
-  }
-}
-```
-
-### Formatting is Prettier's job
-
-Do not hand format code or argue about quotes and commas. Run `npm run format` and move on.
-
-### ESLint enforces most of this file
-
-`npm run lint` fails on these, so fix them before pushing. `npm run lint:fix` fixes the blank lines and most style rules by itself. A pre-commit hook also runs ESLint and Prettier on the staged files and stops the commit if an error is left, and a pre-push hook runs the typecheck and the unit tests. Fix the error; never skip a hook with `--no-verify`.
-
-- Single-letter names, a missing brace on an `if`, `==` instead of `===`.
-- A missing blank line before an `if`, a loop, a `return`, or after a block of declarations.
-- A nested array callback (a `.map` or `.filter` inside another one's callback). Use a `for...of` loop.
-- `await` inside a call or inside an `if (...)`, like `response.json(await x)`. Await into a named const first.
-- A promise nobody awaits, an `async` callback where a normal one is expected, or `await` on something that is not a promise.
-- An object inside a template string, which prints `[object Object]`.
-- Using a value typed `any`, like a field of an untyped error. Give it a type first.
-- `console.log`. Use `console.info`, `console.warn` or `console.error`, and pass an error as is: `console.error(message, error)`.
-- Blocks nested more than 4 deep, `parseInt` without `10`, changing a function's parameter, and the SonarJS bug and security checks.
-- In tests: `it.only`, a wrong `expect`, or an `expect` inside an `if` or a `catch`.
+One rule lint cannot see: a `.map` or `.filter` callback stays one flat expression. If it needs to call a helper, use a `for...of` loop and `push`.
 
 ## 4. TypeScript
 
-- Never use `any`. ESLint enforces this. If a type is unknown, use `unknown` and narrow it.
 - Use `interface` for object shapes. Name a shape once and reuse it, never write the same inline type twice.
 - Types used by more than one file of a feature go in `<feature>.types.ts` next to it.
-- Use `import type` for imports that are only types.
 - Import local files with their `.ts` extension: `import { app } from './app.ts'`. Node needs it to run TypeScript directly.
-- Only syntax that Node can strip is allowed: no `enum`, no `namespace`, no constructor parameter properties. Use a union of strings instead of an enum: `type OrderStatus = 'paid' | 'shipped'`. `tsc` enforces this.
-- Keep TypeScript simple: plain `interface`s, type annotations on parameters and return values, and string unions. No `satisfies`, no generics of our own, no conditional or mapped types, no function overloads. If a type needs explaining, it is too clever.
-- An unused parameter keeps its normal name, with no `_` prefix: `async listCategories(request: Request, response: Response)` is fine even when `request` is unused. ESLint and `tsc` are set up to allow it.
-- Type errors do not stop the server from running, so a pre-push hook runs `npm run typecheck` and the unit tests in both folders, and stops the push if either fails.
-- An item read from an array can be missing: `rows[0]` is typed `Row | undefined`, so check it before using it. A query that must return a row throws a clear error when it does not.
+- Keep TypeScript simple: plain `interface`s, type annotations on parameters and return values, and string unions instead of `enum`. No `satisfies`, no generics of our own, no conditional or mapped types, no function overloads. If a type needs explaining, it is too clever.
+- An unused parameter keeps its normal name, with no `_` prefix: `async listCategories(request: Request, response: Response)` is fine even when `request` is unused.
+- When a query must return a row and `rows[0]` is missing, throw an `Error` that says what was missing.
 
 ## 5. Server structure
 
@@ -157,6 +74,7 @@ server/src/
   db/pool.ts               the single PostgreSQL pool, imported only by repositories
   middleware/
     error-handler.ts       the one central error handler
+    request-logger.ts      logs every request: method, path, status, time
   modules/
     products/              every feature looks like this
       products.routes.ts
@@ -184,7 +102,6 @@ Rules:
 - Repository functions are named after what they do in the database: `findActiveProducts`, `findProductById`, `insertProductWithVariants`, `updateVariantStock`. Service functions use `get`, `create`, `update`: `getActiveProducts`, `createProduct`.
 - A transaction lives in one repository function, so services never handle database connections.
 - Controller functions type their parameters as `(request: Request, response: Response)`, imported from `express`.
-- Never put `await` inside `response.json(...)`. Await the service into a named variable first, then send the variable.
 
 ```ts
 export const productsController = {
@@ -262,6 +179,7 @@ Write a comment only when, without it, the next person to edit that line will pr
 
 ## 10. Logging
 
+- Every request is already logged by `request-logger.ts`, so never log "request received" yourself.
 - One `console.info` when something important finishes (an order placed, a stock update, a cancellation), with the relevant ids.
 - `console.error` for errors, with enough context to find the cause.
 - Never log per item in a loop, and never log passwords, tokens or card data.

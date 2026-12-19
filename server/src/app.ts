@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/error-handler.ts';
+import { requestLogger } from './middleware/request-logger.ts';
 import { cartsRouter } from './modules/carts/carts.routes.ts';
 import { categoriesRouter } from './modules/categories/categories.routes.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
@@ -10,6 +11,7 @@ import { adminProductsRouter, productsRouter } from './modules/products/products
 export const app = express();
 
 app.use(helmet());
+app.use(requestLogger);
 
 app.use(express.json());
 

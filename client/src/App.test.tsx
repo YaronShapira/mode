@@ -4,7 +4,7 @@ import App from './App.tsx';
 
 describe('App', () => {
   it('shows the server and database status from the health check', async () => {
-    const healthResponse = { json: () => Promise.resolve({ status: 'ok', database: 'up' }) };
+    const healthResponse = { json: vi.fn().mockResolvedValue({ status: 'ok', database: 'up' }) };
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(healthResponse));
 

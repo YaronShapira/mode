@@ -10,7 +10,7 @@ function App() {
 
   useEffect(() => {
     fetch('/api/health')
-      .then(response => response.json() as Promise<HealthResponse>)
+      .then(async response => response.json() as Promise<HealthResponse>)
       .then(health => setServerStatus(`Server: ${health.status} · Database: ${health.database}`))
       .catch(() => setServerStatus('No connection to the server'));
   }, []);
